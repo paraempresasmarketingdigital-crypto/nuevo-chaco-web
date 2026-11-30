@@ -1,0 +1,15 @@
+{
+  "name": "nuevo-chaco-diario-digital",
+  "private": true,
+  "version": "7.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "sync": "node scripts/sync.mjs && node scripts/build.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "recover-images": "node scripts/recover-images.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

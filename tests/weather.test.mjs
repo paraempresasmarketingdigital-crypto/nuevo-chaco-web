@@ -1,0 +1,8 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readWeather,condition,default as weather} from '../lib/nc-weather.mjs';
+const now=Date.parse('2026-11-30T13:00:00Z');
+const fixture={properties:{timeseries:[{time:'2026-11-30T12:00:00Z',data:{instant:{details:{air_temperature:28,relative_humidity:65}},next_1_hours:{summary:{symbol_code:'partlycloudy_day'}}}},{time:'2026-11-30T13:00:00Z',data:{instant:{details:{air_temperature:30.2,relative_humidity:61}},next_1_hours:{summary:{symbol_code:'rainshowers_day'}}}}]}};
+test('Tiempo: elige la hora más cercana, traduce y conserva humedad y fuente',()=>{const v=readWeather(fixture,now);assert.equal(v.temperature,30.2);assert.equal(v.humidity,61);assert.equal(v.condition,'Lluvia');assert.equal(v.kind,'forecast');assert.equal(condition('clearsky_night'),'Despejado');});
+test('Tiempo: no inventa datos ante una respuesta vacía',()=>{assert.throws(()=>readWeather({}));assert.equal(condition(''),'Estado no disponible');});
+test('Proxy meteorológico: consulta identificada, caché y métodos permitidos',async()=>{let calls=0;const original=globalThis.fetch;globalThis.fetch=async(url,opt)=>{calls++;assert.match(url,/lat=-27.4510&lon=-58.9867/);assert.match(opt.headers['User-Agent'],/NuevoChaco/);return new Response(JSON.stringify(fixture),{headers:{expires:new Date(Date.now()+600000).toUTCString()}});};try{const req=new Request('https://example.test/weather');const res=await weather(req);assert.equal(res.status,200);assert.equal((await res.json()).ok,true);assert.match(res.headers.get('cache-control'),/s-maxage/);await weather(req);assert.equal(calls,1);assert.equal((await weather(new Request(req.url,{method:'POST'}))).status,405);}finally{globalThis.fetch=original;}});
