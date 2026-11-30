@@ -1,10 +1,11 @@
+import {navMarkup} from './front.mjs?v=nc8';
 import {mediaUrl} from './media-url.mjs';
-import {api,escaped,user} from './api.js?v=nc7';
-import {mountRadio} from './continuous/radio.js?v=nc7';
-import {mountEditorialBar,updateSocialPanel} from './editorial-bar.js?v=nc7';
-import {startNavigation} from './continuous/navigation.js?v=nc7';
+import {api,escaped,user} from './api.js?v=nc8';
+import {mountRadio} from './continuous/radio.js?v=nc8';
+import {mountEditorialBar,updateSocialPanel} from './editorial-bar.js?v=nc8';
+import {startNavigation} from './continuous/navigation.js?v=nc8';
 const publicPage=!location.pathname.startsWith('/admin');
-if(location.pathname==='/'||location.pathname==='/index.html')document.body.dataset.front=new URLSearchParams(location.search).size?'listing':'cover';
+if(location.pathname==='/'||location.pathname==='/index.html')document.body.dataset.front=(['seccion','q'].some(k=>new URLSearchParams(location.search).has(k)))?'listing':'cover';
 if(publicPage){
  document.body.classList.add('nc-editorial-v12');
  const header=document.querySelector('.site-header'),brand=header?.querySelector('.brand');
@@ -20,18 +21,12 @@ async function loadPublicSettings(){try{
  const nav=document.querySelector('.nav>.wrap');
  const media=document.querySelector('.nc-header-media');if(media){const social=document.createElement('div');social.className='nc-social';for(const [key,label,host] of [['facebookUrl','Facebook','facebook.com'],['instagramUrl','Instagram','instagram.com'],['youtubeUrl','YouTube','youtube.com']]){try{const url=new URL(s[key]);if(url.protocol!=='https:'||!(url.hostname===host||url.hostname.endsWith('.'+host)))continue;const a=document.createElement('a');a.href=url.href;a.textContent=label;a.target='_blank';a.rel='noopener noreferrer';social.append(a);}catch{}}media.prepend(social);}
 
- if(nav&&cats.length){
-  const featured=['Policiales','Política','Economía','Sociedad','Locales','Deportes','Cultura','Opinión'];
-  const ordered=[...cats].sort((a,b)=>{const ai=featured.indexOf(a.name),bi=featured.indexOf(b.name);return (ai<0?100:ai)-(bi<0?100:bi);});
-  const primary=ordered.filter(c=>featured.includes(c.name)),extra=ordered.filter(c=>!featured.includes(c.name));
-  const link=c=>`<a href="/?seccion=${encodeURIComponent(c.name)}">${escaped(c.name)}</a>`;
-  nav.innerHTML='<a href="/">Portada</a>'+primary.map(link).join('')+(extra.length?`<details class="nav-more"><summary>Más secciones</summary><div class="nav-more-panel">${extra.map(link).join('')}</div></details>`:'')+'<a href="/clasificados.html">Clasificados</a>';
- }
+ if(nav&&cats.length){const markup=navMarkup(cats);const t=document.createElement('template');t.innerHTML=markup;const current=nav.cloneNode(true);current.querySelectorAll('.active').forEach(a=>a.classList.remove('active'));current.querySelectorAll('[class=""]').forEach(a=>a.removeAttribute('class'));const next=nav.cloneNode(false);next.append(t.content.cloneNode(true));if(!current.isEqualNode(next))nav.replaceChildren(t.content);}
  // La identidad visual aprobada es fija; no hereda colores de otros diarios.
  document.documentElement.style.setProperty('--navy','#102847');
 }catch{}}
-void loadPublicSettings();
-document.addEventListener('error',e=>{const img=e.target;if(img?.tagName!=='IMG'||img.src.endsWith('/images/placeholder.svg'))return;const next=mediaUrl(img.src);if(next&&next!==img.src){img.src=next;return;}img.src='/images/placeholder.svg';},true);
+if(publicPage)void loadPublicSettings();
+if(publicPage)document.addEventListener('error',e=>{const img=e.target;if(img?.tagName!=='IMG'||img.src.endsWith('/images/placeholder.svg'))return;const next=mediaUrl(img.src);if(next&&next!==img.src){img.src=next;return;}img.src='/images/placeholder.svg';},true);
 
 // Edición visual: sólo aparece cuando una cuenta editorial inicia sesión.
 let editorObservers=[];

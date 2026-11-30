@@ -1,5 +1,5 @@
-import {api,escaped as esc} from './api.js?v=nc7';
-import {fetchRadioBlob} from './radio-audio.js?v=nc7';
+import {api,escaped as esc} from './api.js?v=nc8';
+import {fetchRadioBlob} from './radio-audio.js?v=nc8';
 let previewUrl=null;
 function driveId(s){return (s.match(/\/d\/([\w-]+)/)||s.match(/[?&]id=([\w-]+)/)||[])[1]||s.trim();}
 function read64(blob){return new Promise((ok,fail)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=fail;r.readAsDataURL(blob);});}

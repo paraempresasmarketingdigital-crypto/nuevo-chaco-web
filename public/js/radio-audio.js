@@ -1,4 +1,4 @@
-import {api} from './api.js?v=nc7';
+import {api} from './api.js?v=nc8';
 const BLOCK=2*1024*1024, MAX=15*1024*1024;
 // First block establishes the true length. Up to three independent reads at a time; concatenate in order.
 export async function fetchRadioBlob(track,{admin=false,onProgress=()=>{}}={}){

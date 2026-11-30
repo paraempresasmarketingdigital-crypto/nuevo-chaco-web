@@ -29,7 +29,7 @@ def module(name):
   ref=m[2].split('?')[0];p=ref.lstrip('/') if ref.startswith('/') else posixpath.normpath(posixpath.join(posixpath.dirname(name),ref));return m[1]+module(p)+m[3]
  s=re.sub(r"(from\s+['\"])([^'\"]+)(['\"])",imp,s)
  s=re.sub(r'\blocation\.(origin|href|pathname|search|reload)',r'window.testLocation.\1',s)
- if name.endswith('/navigation.js'):s=s.replace("import('./'+modules[type]+'.js?v=nc7')","import(window.testModules[modules[type]])")
+ if name.endswith('/navigation.js'):s=s.replace("import('./'+modules[type]+'.js?v=nc8')","import(window.testModules[modules[type]])");s=s.replace("import('./site.js?v=nc8')","import(window.testModules.site)")
  if name.endswith('/radio.js'):s=s.replace("intro.src='/audio/nuevo-chaco-apertura.mp3'","intro.src=window.testMp3")
  if name.endswith('/media-url.mjs'):s=s.replace('globalThis.window.testLocation','window.testLocation')
  cache[name]=uri(s.encode(),'application/javascript');return cache[name]
@@ -44,7 +44,7 @@ with sync_playwright() as p:
   boxes=page.evaluate('''()=>{const r=s=>document.querySelector(s).getBoundingClientRect();return {width:innerWidth,scroll:document.documentElement.scrollWidth,headerBottom:r('.site-header').bottom,leadTop:r('.lead-card').top,copyTop:r('.lead-copy').top,imageBottom:r('.lead-card img').bottom,tickerRight:r('.nc-ticker-pause').right,overflow:getComputedStyle(document.querySelector('.nc-ticker-window')).overflowX,anim:document.querySelector('.nc-ticker-track').getAnimations().length}}''');print(w,boxes,flush=True);assert boxes['scroll']<=w+1 and boxes['headerBottom']<=boxes['leadTop'] and boxes['copyTop']>=boxes['imageBottom']-1 and boxes['tickerRight']<=w and boxes['overflow'] in ['clip','hidden'] and boxes['anim']
   before=page.locator('.nc-ticker-track').evaluate('(e)=>getComputedStyle(e).transform');page.wait_for_timeout(400);assert before!=page.locator('.nc-ticker-track').evaluate('(e)=>getComputedStyle(e).transform');page.locator('.nc-ticker-pause').click();page.wait_for_timeout(150);before=page.locator('.nc-ticker-track').evaluate('(e)=>getComputedStyle(e).transform');page.wait_for_timeout(250);assert before==page.locator('.nc-ticker-track').evaluate('(e)=>getComputedStyle(e).transform');page.locator('.nc-ticker-pause').click();page.wait_for_timeout(300)
   # Offline image placeholders only, real layout and module graph.
-  page.screenshot(path=f'/tmp/nc7-full-{w}.png');page.evaluate('window.savedRadio=document.querySelector("#nc-radio audio");window.savedTicker=document.querySelector(".nc-ticker-track")');
+  page.screenshot(path=f'/tmp/nc8-full-{w}.png');page.evaluate('window.savedRadio=document.querySelector("#nc-radio audio");window.savedTicker=document.querySelector(".nc-ticker-track")');
   if page.locator('#nc-radio audio').evaluate('(a)=>a.paused'):page.locator('.nc-play').click()
   page.wait_for_function('()=>{const a=document.querySelector("#nc-radio audio");return a.src.startsWith("blob:")&&!a.paused}',timeout=10000)
   page.locator('.lead-card').click();page.wait_for_selector('.article-title');assert page.evaluate('window.savedRadio===document.querySelector("#nc-radio audio")&&window.savedTicker===document.querySelector(".nc-ticker-track")&&!window.savedRadio.paused');page.locator('.back').click();page.wait_for_selector('.lead-card');assert page.evaluate('window.savedRadio===document.querySelector("#nc-radio audio")&&!window.savedRadio.paused');assert not errors,errors;print('navigation+audio+pause OK',w,flush=True);page.close()

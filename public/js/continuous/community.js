@@ -1,4 +1,4 @@
-import {api,escaped,notify as baseNotify,formObject,user,requiresLogin,humanDate} from '../api.js?v=nc7';
+import {api,escaped,notify as baseNotify,formObject,user,requiresLogin,humanDate} from '../api.js?v=nc8';
 export async function init(root,url,breaking,articleIdFromHtml){
 const $=s=>root.querySelector(s)||(breaking?.matches(s)?breaking:breaking?.querySelector(s))||null;
 const notify=(where,text,error=false)=>{const el=typeof where==='string'?$(where):where;if(el)baseNotify(el,text,error);};

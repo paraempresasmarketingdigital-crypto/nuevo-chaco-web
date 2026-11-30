@@ -33,7 +33,7 @@ function serialize(root){
     if(n.nodeType!==Node.ELEMENT_NODE)return;
     // Mantener la foto secundaria como bloque separado; no convertirla en texto.
     if(n.tagName==='FIGURE'&&n.getAttribute('data-nc-inline-image')==='1'){
-      const src=n.querySelector('img')?.getAttribute('src')||'';
+      const img=n.querySelector('img');const src=img?.dataset.ncOriginalSrc||img?.getAttribute('src')||'';
       if(!blocks.some(b=>b.type==='image')&&src.length<=1800&&/^https:\/\/[^\s<>"']+$/i.test(src))blocks.push({type:'image',src});
       return;
     }
@@ -65,8 +65,9 @@ export const richToolbar=()=>`<div class="rte-toolbar" role="toolbar" aria-label
   <button type="button" data-rte="undo" title="Deshacer" aria-label="Deshacer">↶</button>
   <button type="button" data-rte="redo" title="Rehacer" aria-label="Rehacer">↷</button>
   </div>`;
-export function mountRichEditor(editor,tools,initial,onChange=()=>{}){
-  editor.innerHTML=richHtml(initial||'')||'<p><br></p>';
+export function mountRichEditor(editor,tools,initial,onChange=()=>{},mapImage=x=>x){
+  function load(value){editor.innerHTML=richHtml(value||'')||'<p><br></p>';for(const img of editor.querySelectorAll('figure[data-nc-inline-image="1"] img')){const original=img.getAttribute('src');img.dataset.ncOriginalSrc=original;img.src=mapImage(original)||original;}}
+  load(initial);
   let saved=null;
   const keep=()=>{const s=window.getSelection();if(s&&s.rangeCount&&editor.contains(s.anchorNode))saved=s.getRangeAt(0).cloneRange();};
   const restore=()=>{editor.focus();if(saved){const s=window.getSelection();s.removeAllRanges();try{s.addRange(saved);}catch{}}};
@@ -77,13 +78,13 @@ export function mountRichEditor(editor,tools,initial,onChange=()=>{}){
   tools.addEventListener('mousedown',e=>{if(e.target.closest('button'))e.preventDefault();});
   tools.addEventListener('click',e=>{const b=e.target.closest('[data-rte]');if(!b)return;restore();document.execCommand(b.dataset.rte,false,null);keep();onChange();});
   tools.addEventListener('change',e=>{const sel=e.target.closest('[data-rte-select]');if(!sel)return;restore();const k=sel.dataset.rteSelect;const val=sel.value;if(k==='block')document.execCommand('formatBlock',false,val==='p'?'p':val);if(k==='font')document.execCommand('fontName',false,val);if(k==='size')document.execCommand('fontSize',false,val);keep();onChange();});
-  function insertImage(src){
+  function insertImage(src,display=src){
     if(!/^https:\/\/[^\s<>"']+$/i.test(String(src||''))||String(src).length>1800)throw Error('La fotografía necesita una dirección HTTPS válida.');
     // Si la noticia ya tiene una fotografía interior, se sustituye sin moverla.
     const current=editor.querySelector('figure[data-nc-inline-image="1"]');
-    if(current){current.querySelector('img').src=src;onChange();return 'replaced';}
+    if(current){const img=current.querySelector('img');img.dataset.ncOriginalSrc=src;img.src=display;onChange();return 'replaced';}
     const fig=document.createElement('figure');fig.className='nc-inline-photo';fig.dataset.ncInlineImage='1';fig.contentEditable='false';
-    const img=document.createElement('img');img.src=src;img.alt='Fotografía dentro de la noticia';img.loading='lazy';img.decoding='async';fig.appendChild(img);
+    const img=document.createElement('img');img.dataset.ncOriginalSrc=src;img.src=display;img.alt='Fotografía dentro de la noticia';img.loading='lazy';img.decoding='async';fig.appendChild(img);
     // La imagen queda después del párrafo donde el periodista dejó el cursor.
     let node=saved?.startContainer;
     if(node?.nodeType===Node.TEXT_NODE)node=node.parentElement;
@@ -94,5 +95,5 @@ export function mountRichEditor(editor,tools,initial,onChange=()=>{}){
     saved=null;onChange();return 'inserted';
   }
   function removeImage(){const fig=editor.querySelector('figure[data-nc-inline-image="1"]');if(!fig)return false;fig.remove();saved=null;onChange();return true;}
-  return {value:()=>serialize(editor),empty:()=>!editor.textContent.trim(),reset:(value)=>{editor.innerHTML=richHtml(value||'');saved=null;onChange();},insertImage,removeImage,hasImage:()=>!!editor.querySelector('figure[data-nc-inline-image="1"]')};
+  return {value:()=>serialize(editor),empty:()=>!editor.textContent.trim(),reset:(value)=>{load(value);saved=null;onChange();},insertImage,removeImage,hasImage:()=>!!editor.querySelector('figure[data-nc-inline-image="1"]')};
 }

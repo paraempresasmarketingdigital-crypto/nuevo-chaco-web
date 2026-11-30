@@ -20,6 +20,7 @@ test('Compilación estática: SEO, noticia y atribución bajo fotografía',()=>{
   fs.copyFileSync(path.join(ROOT,'public/js/markdown.mjs'),path.join(t,'public/js/markdown.mjs'));
   fs.copyFileSync(path.join(ROOT,'public/js/front.mjs'),path.join(t,'public/js/front.mjs'));
   fs.copyFileSync(path.join(ROOT,'public/js/media-url.mjs'),path.join(t,'public/js/media-url.mjs'));
+  fs.copyFileSync(path.join(ROOT,'public/js/photo-frame.mjs'),path.join(t,'public/js/photo-frame.mjs'));
   fs.copyFileSync(path.join(ROOT,'public/js/richtext.mjs'),path.join(t,'public/js/richtext.mjs'));
   fs.writeFileSync(path.join(t,'package.json'),'{"type":"module"}');
   fs.writeFileSync(path.join(t,'public/data/site.json'),JSON.stringify({settings:{siteUrl:'https://ejemplo.netlify.app',siteName:'NUEVO CHACO'},categories:[],banners:[],articles:[{id:'id-1',slug:'nota-local-100',title:'Una noticia de prueba',subtitle:'Bajada de prueba',body:'Texto **informativo** <script>alert(1)</script>',status:'published',image:'https://example.com/foto.jpg',sourceName:'NORTE',sourceUrl:'https://www.diarionorte.com/',showSource:true,authorName:'Periodista',category:'Policiales',publishedAt:'2026-11-11T10:00:00Z',updatedAt:'2026-11-11T10:00:00Z'},{id:'2',slug:'sin-publicar',title:'Borrador',status:'draft'}]}));

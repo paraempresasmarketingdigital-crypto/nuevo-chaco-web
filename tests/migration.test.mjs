@@ -29,8 +29,8 @@ test('Cloudflare sirve copia recuperada sin volver a Netlify',async()=>{
 test('Cinta animada, función raíz y administración sin dependencias Netlify',()=>{
  const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
  assert.match(read('public/js/editorial-bar.js'),/nc-ticker-track/);assert.match(read('public/css/style.css'),/@keyframes nc-ticker-scroll/);
- assert.match(read('scripts/index.template.html'),/common\.js\?v=nc7/);
- assert.match(read('public/js/common.js'),/editorial-bar\.js\?v=nc7/);
+ assert.match(read('scripts/index.template.html'),/common\.js\?v=nc8/);
+ assert.match(read('public/js/common.js'),/editorial-bar\.js\?v=nc8/);
  assert.match(read('public/js/api.js'),/fetch\('\/api\/v1'/);assert.match(read('public/js/admin.js'),/api\('mediaUpload'/);
  assert.match(read('public/js/continuous/navigation.js'),/querySelector\('main'\)\.replaceWith/);
  assert.match(read('public/js/continuous/radio.js'),/fetch\('\/api\/radio'/);

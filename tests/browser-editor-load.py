@@ -1,0 +1,46 @@
+from pathlib import Path
+from bs4 import BeautifulSoup
+from playwright.sync_api import sync_playwright
+from urllib.parse import urlsplit
+import json,base64,re,posixpath
+root=Path('public'); snap=json.loads((root/'data/list.json').read_text()); raw=json.loads((root/'data/site.json').read_text()); mp3=base64.b64encode((root/'audio/nuevo-chaco-apertura.mp3').read_bytes()).decode(); fake='https://offline.example'
+def uri(data,mime):return 'data:'+mime+';base64,'+base64.b64encode(data).decode()
+def html_file(file):
+ html=BeautifulSoup(file.read_text(),'html.parser')
+ for s in html.select('script[src],link[rel=stylesheet],link[rel=icon]'):s.decompose()
+ for im in html.select('img'):
+  src=im.get('src','');p=root/urlsplit(src).path.lstrip('/')
+  if not p.is_file():p=root/'images/placeholder.svg'
+  im['src']=uri(p.read_bytes(),{'png':'image/png','svg':'image/svg+xml','webp':'image/webp'}.get(p.suffix[1:],'image/svg+xml'))
+ return str(html)
+files={'/':html_file(root/'index.html')}
+for a in raw['articles']:
+ f=root/'noticias'/a['slug']/'index.html'
+ if f.exists():files['/noticias/'+a['slug']+'/']=html_file(f)
+for f in ['cuenta','admin','comunidad','clasificados','noticia','contacto','publicidad']:
+ files['/'+f+'.html']=html_file(root/(f+'.html'));files['/'+f]=files['/'+f+'.html']
+files['/admin/']=files['/admin']
+# Use actual ESM graph, translating relative module resolution for an about:blank fixture.
+cache={}
+def module(name):
+ if name in cache:return cache[name]
+ s=(root/name).read_text()
+ def imp(m):
+  ref=m[2].split('?')[0];p=ref.lstrip('/') if ref.startswith('/') else posixpath.normpath(posixpath.join(posixpath.dirname(name),ref));return m[1]+module(p)+m[3]
+ s=re.sub(r"(from\s+['\"])([^'\"]+)(['\"])",imp,s)
+ s=re.sub(r'\blocation\.(origin|href|pathname|search|hash|reload)',r'window.testLocation.\1',s)
+ if name.endswith('/navigation.js'):s=s.replace("import('./'+modules[type]+'.js?v=nc8')","import(window.testModules[modules[type]])");s=s.replace("import('./site.js?v=nc8')","import(window.testModules.site)")
+ if name.endswith('/radio.js'):s=s.replace("intro.src='/audio/nuevo-chaco-apertura.mp3'","intro.src=window.testMp3")
+ if name.endswith('/media-url.mjs'):s=s.replace('globalThis.window.testLocation','window.testLocation')
+ cache[name]=uri(s.encode(),'application/javascript');return cache[name]
+mods={k:module('js/continuous/'+k+'.js') for k in ['site','live-article','article','community','classifieds','contact','account']}
+main=module('js/common.js'); admin=module('js/admin.js'); css=(root/'css/style.css').read_text().split('\n',1)[1].replace("url('/images/radio-microfono.svg')",f"url('{uri((root/'images/radio-microfono.svg').read_bytes(),'image/svg+xml')}')")
+fixture='''(d)=>{const [snap,raw,files,mods,mp3]=d;window.testLocation=new URL('https://offline.example/');window.testModules=mods;window.testMp3='data:audio/mpeg;base64,'+mp3;const local=new Map(),session=new Map();for(const [key,store] of [['localStorage',local],['sessionStorage',session]])Object.defineProperty(window,key,{value:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},configurable:true});let state={};Object.defineProperty(window,'history',{value:{get state(){return state},replaceState(s,_,u){state=s},pushState(s,_,u){state=s;window.testLocation=new URL(u,window.testLocation.origin)},scrollRestoration:'manual'},configurable:true});window.fetch=async (u,opt)=>{const url=new URL(String(u),window.testLocation.origin),p=url.pathname;if(p==='/data/list.json')return Response.json(snap);if(p==='/api/news')return Response.json({ok:true,data:raw});if(p==='/api/banners')return Response.json({ok:true,data:[]});if(p==='/api/weather')return Response.json({ok:true,temperature:34,humidity:44,condition:'Parcialmente nublado',validAt:'2026-11-30T17:00:00Z'});if(p==='/api/radio')return Response.json({ok:true,data:{enabled:true,interval:25,tracks:[{id:'track123456',fileId:'drive123456',kind:'random',name:'Prueba',size:atob(mp3).length}]}});if(p==='/api/radio-block'){let bytes=atob(mp3),start=Number(url.searchParams.get('start')),part=bytes.slice(start,start+2097152);return Response.json({ok:true,data:{base64:btoa(part),total:bytes.length,siguiente:start+part.length}})}if(p==='/api/v1')return Response.json({ok:true,data:[]});if(files[p])return new Response(files[p],{headers:{'content-type':'text/html'}});return new Response('',{status:404})}}'''
+
+with sync_playwright() as p:
+ b=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
+ page=b.new_page(viewport={'width':1365,'height':980});errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+ html=BeautifulSoup(files['/'],'html.parser');base=html.new_tag('base',href=fake+'/');html.head.insert(0,base);st=html.new_tag('style');st.string=css;html.head.append(st);page.set_content(str(html),wait_until='domcontentloaded');page.evaluate(fixture,[snap,raw,files,mods,mp3]);page.evaluate("""()=>{window.firstLead=document.querySelector('.lead-card');window.fetch0=fetch;let resolve;window.testGate=new Promise(r=>resolve=r);window.releaseGate=resolve;window.fetch=async(...args)=>{if(String(args[0]).startsWith('/data/list.json')||String(args[0]).startsWith('/api/news'))await testGate;return fetch0(...args)}}""");page.evaluate('(url)=>import(url).then(()=>true)',main);page.wait_for_selector('#nc-radio');page.evaluate('releaseGate()');page.wait_for_timeout(700);assert page.evaluate("firstLead===document.querySelector('.lead-card')");print('Same lead DOM after identical delayed index and API',flush=True)
+ page.evaluate("window.firstRadio=document.querySelector('#nc-radio')");page.locator('.nav a').filter(has_text='Policiales').first.click();page.wait_for_function("document.querySelector('#page-title').textContent==='Policiales'");assert page.evaluate("firstRadio===document.querySelector('#nc-radio')&&document.querySelector('#lead-container').childElementCount===0");print('Off-DOM category and persistent radio verified',flush=True)
+ page.close();page=b.new_page(viewport={'width':1365,'height':980});page.on('pageerror',lambda e:errors.append(str(e)));html=BeautifulSoup(files['/admin.html'],'html.parser');base=html.new_tag('base',href=fake+'/');html.head.insert(0,base);st=html.new_tag('style');st.string=css;html.head.append(st);page.set_content(str(html),wait_until='domcontentloaded');page.evaluate(fixture,[snap,raw,files,mods,mp3]);page.evaluate("""(raw)=>{window.testLocation=new URL('https://offline.example/admin.html#articles');sessionStorage.setItem('nc_user',JSON.stringify({id:'user1',name:'Prueba',role:'admin1'}));sessionStorage.setItem('nc_token','test');window.uploads=[];window.saved=[];let orig=fetch;window.fetch=async(u,opt)=>{if(String(u)==='/api/v1'){const p=JSON.parse(opt.body),a=p.action;let d=[];if(a==='articlesList')d=raw.articles;if(a==='categoriesList')d=raw.categories;if(a==='mediaUpload'){uploads.push(p);d={url:'https://offline.example/images/test-upload-'+uploads.length+'.webp'}}if(a==='articleSave'){saved.push(p.item);d={id:'testid',publication:{queued:true}}}if(a==='articleGet')d={...saved.at(-1),id:'testid'};return Response.json({ok:true,data:d})}return orig(u,opt)}}""",raw);page.evaluate('(url)=>import(url).then(()=>true)',admin)
+ page.locator('#new-article').click();page.locator('#toggle-preview').click();page.locator('[name=title]').fill('Noticia de prueba local');page.locator('#article-body').fill('Texto de prueba del editor.');photo=(root/'images/nch-original.png').read_bytes();page.locator('#article-image-file').set_input_files({'name':'foto.png','mimeType':'image/png','buffer':photo});page.wait_for_function("document.querySelector('#prev-image').naturalWidth>0&&document.querySelector('#prev-image').src.startsWith('blob:')");assert page.evaluate('uploads.length===0');page.wait_for_function("document.querySelector('#frame-preview').naturalWidth>0");page.locator('#frame-mode').select_option('contain');page.locator('#frame-y').fill('0');assert page.evaluate("getComputedStyle(document.querySelector('#frame-preview')).objectFit==='contain' && getComputedStyle(document.querySelector('#frame-preview')).objectPosition==='50% 0%'");page.locator('#upload-image').click();page.wait_for_function("document.querySelector('[name=image]').value.includes('test-upload-1')");assert page.evaluate("document.querySelector('#prev-image').src.startsWith('blob:')&&document.querySelector('#prev-image').naturalWidth>0");page.locator('#inline-photo-file').set_input_files({'name':'foto2.png','mimeType':'image/png','buffer':photo});page.locator('#inline-photo-upload').click();page.wait_for_function("document.querySelector('#article-body figure img')?.naturalWidth>0");assert page.evaluate("document.querySelector('#article-body figure img').src.startsWith('blob:')");page.locator('#save-draft').click();page.wait_for_function("document.querySelector('#editor-status').textContent.includes('Borrador guardado')");saved=page.evaluate('saved');assert saved[-1]['image'].endswith('test-upload-1.webp#nc-frame=contain,50,0');assert 'test-upload-2.webp' in saved[-1]['body'];assert 'blob:' not in saved[-1]['body'];assert page.evaluate('uploads.length===2');print('Main and inline photos: local preview, HTTPS saved, no blob in document',flush=True);assert not errors,errors;b.close()

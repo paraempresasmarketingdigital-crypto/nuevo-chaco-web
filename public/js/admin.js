@@ -1,7 +1,9 @@
-import {mountRadioAdmin} from './radio-admin.js?v=nc7';
-import {api,$,$$,escaped,notify,formObject,user,logout,token,humanDate,statusBadge} from './api.js?v=nc7';
+import {readFrame,stripFrame,withFrame,frameStyle,defaultFrame} from './photo-frame.mjs';
+import {mediaUrl} from './media-url.mjs';
+import {mountRadioAdmin} from './radio-admin.js?v=nc8';
+import {api,$,$$,escaped,notify,formObject,user,logout,token,humanDate,statusBadge} from './api.js?v=nc8';
 import {richHtml} from './richtext.mjs';
-import {richToolbar,mountRichEditor} from './rich-editor.js?v=nc7';
+import {richToolbar,mountRichEditor} from './rich-editor.js?v=nc8';
 const u=user(),staff=['admin1','admin2','journalist'].includes(u?.role),isAdmin=['admin1','admin2'].includes(u?.role),isSuper=u?.role==='admin1';
 if(!staff){$('#admin-login-message').classList.remove('hide');}else{
   $('#admin-login-message').classList.add('hide');$('#admin-app').classList.remove('hide');
@@ -9,7 +11,7 @@ if(!staff){$('#admin-login-message').classList.remove('hide');}else{
 }
 $('#admin-logout').addEventListener('click',()=>{logout();location.href='/cuenta.html';});
 const menus=[['dashboard','Resumen'],['articles','Noticias'],['feeds','Fuentes RSS'],['banners','Publicidad'],['categories','Secciones'],['moderation','Comunidad y moderación'],['classifieds','Clasificados'],['polls','Encuestas'],['radio','Radio'],['settings','Ajustes'],['users','Periodistas y cuentas'],['audit','Auditoría']].filter(([k])=>staff&&(isAdmin||['dashboard','articles','feeds'].includes(k))&&(isSuper||!['users','audit'].includes(k)));
-let active='dashboard',editing=null,cache={};
+let active='dashboard',editing=null,cache={},disposeEditor=()=>{};
 const params=new URLSearchParams(location.hash.split('?')[1]||'');
 const initialPage=location.hash.slice(1).split('?')[0];
 function status(s,error=false){notify('#admin-status',s,error);}
@@ -27,7 +29,7 @@ function check(label,name,value=false){return `<label><input type="checkbox" nam
 function select(label,name,opts,value){return `<label>${label}<select name="${name}">${opts.map(o=>{const v=Array.isArray(o)?o[0]:o,t=Array.isArray(o)?o[1]:o;return `<option value="${escaped(v)}" ${String(v)===String(value)?'selected':''}>${escaped(t)}</option>`;}).join('')}</select></label>`;}
 function buttons(text='Guardar'){return `<div class="wide action-row"><button type="submit" class="btn">${escaped(text)}</button><button type="button" class="btn outline" id="cancel-edit">Cancelar</button></div>`;}
 function cancel(fn){$('#cancel-edit')?.addEventListener('click',fn);}
-async function show(k){active=k;editing=null;$('#admin-content').onclick=null;bindMenu();heading(menus.find(x=>x[0]===k)?.[1]||'Panel');html('<p class="muted">Cargando…</p>');status('');try{
+async function show(k){disposeEditor();active=k;editing=null;$('#admin-content').onclick=null;bindMenu();heading(menus.find(x=>x[0]===k)?.[1]||'Panel');html('<p class="muted">Cargando…</p>');status('');try{
   if(k==='dashboard')await dashboard();if(k==='articles')await articles();if(k==='feeds')await feeds();
   if(k==='banners')await banners();if(k==='categories')await categories();if(k==='moderation')await moderation();
   if(k==='classifieds')await classifieds();if(k==='polls')await polls();if(k==='settings')await settings();
@@ -81,6 +83,7 @@ async function articles(){const [list, cats]=await Promise.all([api('articlesLis
   };
 }
 function newsEditor(x,cats){
+  disposeEditor();
   editing=x?.id?x:null;
   const d=x||{title:'',subtitle:'',body:'',image:'',imageAlt:'',category:'Actualidad',status:'draft',featured:false,permanent:true,showSource:true,sourceName:'',sourceUrl:'',videoUrl:'',authorName:u.name};
   const categories=[...new Set(['Actualidad',...cats.map(a=>a.name),'Policiales','Política','Economía','Sociedad','Cultura','Deportes'])];
@@ -90,16 +93,26 @@ function newsEditor(x,cats){
   <div class="wide">${field('Titular de la noticia','title',d.title,'text','required maxlength="220" placeholder="Escribí el título"')}</div>
   <div class="wide">${textarea('Bajada / resumen','subtitle',d.subtitle,2)}</div>
   ${select('Sección','category',categories,d.category||'Actualidad')}${field('Autor visible','authorName',d.authorName||u.name)}
-  <div class="wide"><label>Fotografía principal (seleccioná un archivo o pegá una URL)</label><input name="image" class="input" type="url" value="${escaped(d.image||'')}" placeholder="https://..."><div class="action-row"><input id="article-image-file" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Elegir fotografía"><button type="button" class="btn small outline" id="upload-image">Subir foto</button></div></div>
+  <div class="wide"><label>Fotografía principal (seleccioná un archivo o pegá una URL)</label><input name="image" class="input" type="url" value="${escaped(stripFrame(d.image))}" placeholder="https://..."><div class="action-row"><input id="article-image-file" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Elegir fotografía"><button type="button" class="btn small outline" id="upload-image">Subir foto</button></div><details class="nc-photo-frame" id="photo-frame" open><summary>Vista previa de portada · ajustar encuadre</summary><div class="nc-photo-frame-preview"><img id="frame-preview" alt="Vista previa del encuadre de portada" hidden><span id="frame-category" class="eyebrow">Actualidad</span></div><strong id="frame-title">Título de la noticia</strong><p class="rte-hint">Este marco tiene la misma proporción que la fotografía destacada de portada. El archivo original se conserva.</p><div class="nc-photo-frame-controls"><label>Modo <select id="frame-mode"><option value="cover">Llenar el marco</option><option value="contain">Mostrar foto completa</option></select></label><label>Horizontal <input id="frame-x" type="range" min="0" max="100" value="50" aria-label="Posición horizontal"></label><label>Vertical <input id="frame-y" type="range" min="0" max="100" value="50" aria-label="Posición vertical"></label><button type="button" class="btn small outline" id="frame-reset">Centrar</button></div></details></div>
   <div class="wide"><label for="article-body">Contenido de la noticia</label><div class="rte-shell"><div id="rte-tools">${richToolbar()}</div><div id="article-body" class="rte-edit" role="textbox" aria-label="Contenido de la noticia" aria-multiline="true" contenteditable="true" spellcheck="true" data-placeholder="Escribí la noticia aquí. Podés aplicar negrita, cursiva, tamaños y alineación sin escribir código."></div></div><p class="rte-hint">Escribí normalmente. Seleccioná texto y aplicá el formato desde la barra superior.</p><div class="action-row"><label for="inline-photo-file">Segunda fotografía (opcional, dentro del texto)</label><input id="inline-photo-file" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Elegir segunda fotografía"><button type="button" class="btn small outline" id="inline-photo-upload">Insertar fotografía en el texto</button><button type="button" class="btn small outline" id="inline-photo-remove" hidden>Quitar segunda fotografía</button></div><p class="rte-hint">Para elegir la ubicación, dejá el cursor al final del párrafo donde debe aparecer la imagen. Se usa la misma subida que para la foto principal.</p></div>
   <details class="wide"><summary>Más opciones editoriales</summary><div class="form-grid" style="margin-top:15px">${field('Texto alternativo de la fotografía','imageAlt',d.imageAlt)}${field('Video YouTube','videoUrl',d.videoUrl,'url')}${field('Descripción para buscadores','seoDescription',d.seoDescription||'')}${field('Nombre de la fuente','sourceName',d.sourceName)}${field('URL de la fuente','sourceUrl',d.sourceUrl,'url')}<div class="wide">${check('Mostrar «Fuente» debajo de la foto','showSource',d.showSource)}${check('Destacar en portada','featured',d.featured)}${check('Mantener permanentemente (sin vencimiento RSS)','permanent',d.permanent)}</div></div></details>
   </div><div class="editor-live" id="editor-live" hidden><span class="eyebrow" id="prev-cat"></span><h2 id="prev-title"></h2><p class="subtitle" id="prev-subtitle"></p><img id="prev-image" hidden alt="Vista previa"><div id="prev-source" class="source"></div><div class="article-body" id="preview-body"></div></div></div></form>
   <p class="status" id="editor-status"></p><div id="article-history-list"></div>${editing?`<div class="action-row"><button id="article-history" class="btn outline small">Historial</button><button id="article-archive" class="btn outline small">Archivar noticia</button></div>`:''}</div>`;
   $('#news-editor').scrollIntoView({behavior:'smooth',block:'start'});
   const form=$('#news-form');
-  let rte;
-  function preview(){const v=formObject(form);$('#prev-title').textContent=v.title||'Título de la noticia';$('#prev-subtitle').textContent=v.subtitle||'';$('#prev-cat').textContent=v.category||'Actualidad';$('#preview-body').innerHTML=richHtml(rte?rte.value():d.body||'');$('#prev-image').src=v.image||'/images/placeholder.svg';$('#prev-image').hidden=!v.image;$('#prev-source').textContent=v.sourceName?'Fuente: '+v.sourceName:'';}
-  rte=mountRichEditor($('#article-body'),$('#rte-tools'),d.body||'',preview);
+  let rte, mainLocal='', mainPending=false, uploading=0, closed=false, frame=readFrame(d.image);
+  const localPhotos=new Map(),ownedUrls=new Set();
+  const localUrl=file=>{const url=URL.createObjectURL(file);ownedUrls.add(url);return url;};
+  const displayPhoto=url=>localPhotos.get(stripFrame(url))||mediaUrl(url)||stripFrame(url);
+  disposeEditor=()=>{closed=true;for(const url of ownedUrls)URL.revokeObjectURL(url);ownedUrls.clear();localPhotos.clear();};
+  const frameMode=$('#frame-mode'),frameX=$('#frame-x'),frameY=$('#frame-y');
+  function setFrameControls(){frameMode.value=frame.mode;frameX.value=frame.x;frameY.value=frame.y;}
+  function showFrame(src,v){const img=$('#frame-preview');if(src){if(img.getAttribute('src')!==src)img.src=src;}else img.removeAttribute('src');img.hidden=!src;img.style.cssText=frameStyle(frame);$('#frame-category').textContent=v.category||'Actualidad';$('#frame-title').textContent=v.title||'Título de la noticia';}
+  setFrameControls();
+  for(const el of [frameMode,frameX,frameY])el.addEventListener('input',()=>{frame={mode:frameMode.value,x:Number(frameX.value),y:Number(frameY.value)};preview();});
+  $('#frame-reset').onclick=()=>{frame=defaultFrame();setFrameControls();preview();};
+  function preview(){const v=formObject(form);$('#prev-title').textContent=v.title||'Título de la noticia';$('#prev-subtitle').textContent=v.subtitle||'';$('#prev-cat').textContent=v.category||'Actualidad';$('#preview-body').innerHTML=richHtml(rte?rte.value():d.body||'',displayPhoto);const src=mainLocal||displayPhoto(v.image);showFrame(src,v);const img=$('#prev-image');if(src){if(img.getAttribute('src')!==src)img.src=src;}else img.removeAttribute('src');img.hidden=!src;$('#prev-source').textContent=v.sourceName?'Fuente: '+v.sourceName:'';}
+  rte=mountRichEditor($('#article-body'),$('#rte-tools'),d.body||'',preview,displayPhoto);
   function photoControls(){$('#inline-photo-remove').hidden=!rte.hasImage();}
   photoControls();
   $('#inline-photo-upload').onclick=async()=>{
@@ -107,27 +120,37 @@ function newsEditor(x,cats){
     try{
       const file=$('#inline-photo-file').files?.[0];
       if(!file)throw Error('Elegí la segunda fotografía.');
-      btn.disabled=true;$('#editor-status').textContent='Subiendo segunda fotografía…';
+      btn.disabled=true;uploading++;$('#editor-status').textContent='Subiendo segunda fotografía…';
       const result=await uploadArticlePhoto(file);
-      const action=rte.insertImage(result.url);
+      if(closed)return;localPhotos.set(result.url,localUrl(file));const action=rte.insertImage(result.url,displayPhoto(result.url));
       photoControls();preview();
       $('#editor-status').textContent=action==='replaced'?'Segunda fotografía reemplazada. Guardá la noticia para conservar el cambio.':'Segunda fotografía insertada. Guardá la noticia para conservar el cambio.';
       $('#inline-photo-file').value='';
-    }catch(e){$('#editor-status').textContent=e.message;status(e.message,true);}
-    finally{btn.disabled=false;}
+    }catch(e){if(!closed){$('#editor-status').textContent=e.message;status(e.message,true);}}
+    finally{if(btn.disabled)uploading--;btn.disabled=false;}
   };
   $('#inline-photo-remove').onclick=()=>{
     if(rte.removeImage()){photoControls();preview();$('#editor-status').textContent='Fotografía interior quitada. Guardá la noticia para conservar el cambio.';}
   };
   $('#toggle-preview').onclick=()=>{const pane=$('#editor-live');pane.hidden=!pane.hidden;pane.closest('.editor-layout').classList.toggle('with-preview',!pane.hidden);$('#toggle-preview').textContent=pane.hidden?'Vista previa':'Ocultar vista previa';};
   form.addEventListener('input',preview);form.addEventListener('change',preview);preview();
-  $('#upload-image').onclick=async()=>{try{const f=$('#article-image-file').files?.[0];if(!f)throw Error('Elegí la fotografía.');$('#editor-status').textContent='Subiendo imagen…';const r=await uploadArticlePhoto(f);form.elements.image.value=r.url;$('#editor-status').textContent='Fotografía cargada.';preview();}catch(e){status(e.message,true);}};
+  const fileInput=$('#article-image-file'),uploadButton=$('#upload-image');
+  fileInput.addEventListener('change',()=>{const file=fileInput.files?.[0];mainPending=!!file;mainLocal=file?localUrl(file):'';if(file){frame=defaultFrame();setFrameControls();}$('#editor-status').textContent=file?'Vista previa local. Presioná Subir foto para guardarla.':'';preview();});
+  form.elements.image.addEventListener('input',()=>{mainPending=false;mainLocal='';fileInput.value='';frame=readFrame(form.elements.image.value);setFrameControls();preview();});
+  uploadButton.onclick=async()=>{
+    const f=fileInput.files?.[0];if(!f){status('Elegí la fotografía.',true);return;}
+    uploading++;uploadButton.disabled=fileInput.disabled=form.elements.image.disabled=true;
+    try{if(!mainLocal)mainLocal=localUrl(f);preview();$('#editor-status').textContent='Subiendo imagen…';const r=await uploadArticlePhoto(f);if(closed)return;localPhotos.set(r.url,mainLocal);form.elements.image.value=r.url;mainPending=false;fileInput.value='';$('#editor-status').textContent='Fotografía guardada en el servidor. La vista pública estará disponible tras el despliegue.';preview();}
+    catch(e){if(!closed){$('#editor-status').textContent=e.message;status(e.message,true);}}
+    finally{uploading--;uploadButton.disabled=fileInput.disabled=form.elements.image.disabled=false;}
+  };
   let saving=false;
   async function save(mode,next){
     if(saving)return;
+    if(uploading||mainPending){const message=uploading?'Esperá a que termine la subida de la fotografía.':'Presioná Subir foto antes de guardar la noticia.';$('#editor-status').textContent=message;status(message,true);return;}
     if(!form.reportValidity())return;
     if(mode==='published'&&rte.empty()){const msg='Antes de publicar, escribí el contenido de la noticia.';$('#editor-status').textContent=msg;status(msg,true);return;}
-    const d=formObject(form);d.body=rte.value();
+    const d=formObject(form);d.image=withFrame(d.image,frame);d.body=rte.value();
     if(d.body.length>39000){status('La noticia supera la capacidad del editor. Dividí el contenido en dos publicaciones.',true);return;}
     for(const k of ['showSource','featured','permanent'])d[k]=!!form.elements[k]?.checked;
     d.status=mode;saving=true;$$('.editor-quick-actions button').forEach(b=>b.disabled=true);

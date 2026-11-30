@@ -1,4 +1,4 @@
-import {fetchRadioBlob} from './audio-cache.js?v=nc7';
+import {fetchRadioBlob} from './audio-cache.js?v=nc8';
 // Autoplay best effort; browser policy and explicit listener pause take priority.
 export function mountRadio(settings={}){
  const header=document.querySelector('.brandrow');if(!header||document.querySelector('#nc-radio'))return;

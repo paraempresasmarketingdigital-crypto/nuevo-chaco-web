@@ -1,4 +1,4 @@
-import {fetchRadioBlob as original} from '/js/radio-audio.js?v=nc7';
+import {fetchRadioBlob as original} from '/js/radio-audio.js?v=nc8';
 // Only music is cached. Public catalog does not expose a content hash/version; a short TTL
 // reduces stale copies when a Drive file is changed in place without a size change.
 const TTL=6*3600000, MAX=60*1024*1024;

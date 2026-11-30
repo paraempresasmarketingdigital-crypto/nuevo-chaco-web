@@ -1,12 +1,13 @@
+import {editorialBarMarkup} from './front.mjs?v=nc8';
 const timezone='America/Argentina/Cordoba';
 const dateFormat=new Intl.DateTimeFormat('es-AR',{timeZone:timezone,weekday:'long',day:'numeric',month:'long',year:'numeric'});
 const timeFormat=new Intl.DateTimeFormat('es-AR',{timeZone:timezone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 let socialSettings={};
 const networks=[['facebookUrl','Facebook','facebook.com'],['instagramUrl','Instagram','instagram.com'],['youtubeUrl','YouTube','youtube.com']];
 export function updateSocialPanel(settings=socialSettings){socialSettings=settings;const panel=document.querySelector('.nc-social-panel');if(!panel)return;const list=panel.querySelector('.nc-social-list');list.replaceChildren();for(const [key,label,host] of networks){try{const u=new URL(settings[key]);if(u.protocol!=='https:'||!(u.hostname===host||u.hostname.endsWith('.'+host)))continue;const a=document.createElement('a');a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';a.textContent=label+' →';list.append(a);}catch{}}panel.hidden=!list.childElementCount;}
-export function mountEditorialBar(){const header=document.querySelector('.site-header');if(!header||header.querySelector('.nc-editorial-bar'))return;
-const bar=document.createElement('div');bar.className='nc-editorial-bar';bar.innerHTML=`<div class="wrap nc-bar-inner"><div class="nc-datetime"><time class="nc-date"></time><time class="nc-clock"></time><span>Resistencia, Chaco</span></div><div class="nc-weather"><span class="nc-weather-value">Tiempo: consultando…</span><a href="https://www.met.no/en" target="_blank" rel="noopener noreferrer" title="Estimación meteorológica de MET Norway, adaptada al español">MET Norway</a></div></div><section class="nc-ticker nc-ticker-running" aria-label="Últimas noticias"><b>ÚLTIMAS NOTICIAS</b><div class="nc-ticker-window"><div class="nc-ticker-track"><div class="nc-ticker-group"></div><div class="nc-ticker-group nc-ticker-copy" aria-hidden="true"></div></div></div><button type="button" class="nc-ticker-pause" aria-label="Pausar desplazamiento de titulares" aria-pressed="false" title="Pausar cinta">❚❚</button></section>`;
-header.append(bar);const date=bar.querySelector('.nc-date'),clock=bar.querySelector('.nc-clock'),weather=bar.querySelector('.nc-weather-value');
+export function mountEditorialBar(){const header=document.querySelector('.site-header');if(!header||header.dataset.ncBarMounted)return;header.dataset.ncBarMounted='1';
+let bar=header.querySelector('.nc-editorial-bar');if(!bar){bar=document.createElement('div');bar.className='nc-editorial-bar';bar.innerHTML=editorialBarMarkup;header.append(bar);}
+const date=bar.querySelector('.nc-date'),clock=bar.querySelector('.nc-clock'),weather=bar.querySelector('.nc-weather-value');
 function tick(){const now=new Date();date.textContent=dateFormat.format(now);date.dateTime=now.toISOString();clock.textContent=timeFormat.format(now);clock.dateTime=now.toISOString();}tick();setInterval(tick,10000);
 const ticker=bar.querySelector('.nc-ticker'),viewport=ticker.querySelector('.nc-ticker-window'),track=ticker.querySelector('.nc-ticker-track'),groups=[...track.querySelectorAll('.nc-ticker-group')],pause=ticker.querySelector('.nc-ticker-pause');
 let signature='',pending=null,paused=false,staticSignature=null;
@@ -35,7 +36,7 @@ ticker.addEventListener('pointerleave',flush);ticker.addEventListener('focusout'
 function syncPause(){ticker.classList.toggle('nc-ticker-paused',paused);pause.setAttribute('aria-pressed',String(paused));pause.setAttribute('aria-label',paused?'Reanudar desplazamiento de titulares':'Pausar desplazamiento de titulares');pause.title=paused?'Reanudar cinta':'Pausar cinta';pause.textContent=paused?'▶':'❚❚';}
 pause.addEventListener('click',()=>{paused=!paused;try{localStorage.setItem('nc_ticker_paused',paused?'1':'0');}catch{}syncPause();});
 syncPause();
-render([]);if(typeof ResizeObserver!=='undefined'){const resize=new ResizeObserver(size);resize.observe(viewport);}else window.addEventListener('resize',size);
+const initial=[...groups[0].querySelectorAll('a')].map(a=>({title:a.textContent,url:a.getAttribute('href')}));if(initial.length){signature=JSON.stringify(normalize(initial));size();}else render([]);if(typeof ResizeObserver!=='undefined'){const resize=new ResizeObserver(size);resize.observe(viewport);}else window.addEventListener('resize',size);
 document.fonts?.ready.then(size);
 // The persistent header receives the existing static/live news events without restarting on identical lists.
 document.addEventListener('nc:headlines',e=>{const news=normalize(e.detail);if(news.length||signature==='')render(news);});

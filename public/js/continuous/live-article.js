@@ -1,5 +1,5 @@
 import {mediaUrl} from '../media-url.mjs';
-import {api,escaped,user,notify as baseNotify,humanDate} from '../api.js?v=nc7';
+import {api,escaped,user,notify as baseNotify,humanDate} from '../api.js?v=nc8';
 import {richHtml} from '../richtext.mjs';
 export async function init(root,url,breaking,articleIdFromHtml){
 const $=s=>root.querySelector(s)||(breaking?.matches(s)?breaking:breaking?.querySelector(s))||null;

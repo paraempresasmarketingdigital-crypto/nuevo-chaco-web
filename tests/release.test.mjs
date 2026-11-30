@@ -5,7 +5,7 @@ import {mediaUrl} from '../public/js/media-url.mjs';
 import {richHtml} from '../public/js/richtext.mjs';
 const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
 test('Portada publicada y plantilla comparten identidad y versión',()=>{
- for(const p of ['public/index.html','scripts/index.template.html']){const html=read(p);assert.match(html,/<body class="nc-editorial-v12"/);assert.match(html,/nch-original.png/);assert.match(html,/common\.js\?v=nc7/);assert.match(html,/style\.css\?v=nc7/);}
+ for(const p of ['public/index.html','scripts/index.template.html']){const html=read(p);assert.match(html,/<body class="nc-editorial-v12"/);assert.match(html,/nch-original.png/);assert.match(html,/common\.js\?v=nc8/);assert.match(html,/style\.css\?v=nc8/);}
  assert.match(read('public/css/style.css'),/\.nc-front-leads \.lead-card>\.lead-copy\{position:static/);
 });
 test('Las fotografías históricas estáticas apuntan al host actual',()=>{
