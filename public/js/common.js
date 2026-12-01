@@ -5,22 +5,40 @@ import {mountRadio} from './continuous/radio.js?v=nc8';
 import {mountEditorialBar,updateSocialPanel} from './editorial-bar.js?v=nc8';
 import {startNavigation} from './continuous/navigation.js?v=nc8';
 const publicPage=!location.pathname.startsWith('/admin');
+// Los tres accesos permanecen visibles; solo se habilitan con una URL válida.
+const ncNetworks=[
+ ['facebookUrl','Facebook','facebook.com','#1877f2','<path fill="currentColor" d="M14 21v-8h2.7l.4-3H14V8.1c0-.9.3-1.5 1.6-1.5h1.6V3.9c-.3 0-1.3-.1-2.4-.1-2.5 0-4.3 1.5-4.3 4.4V10H8v3h2.5v8z"/>'],
+ ['instagramUrl','Instagram','instagram.com','#b52b78','<rect x="3.5" y="3.5" width="17" height="17" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.5" cy="6.8" r="1.2" fill="currentColor"/>'],
+ ['youtubeUrl','YouTube','youtube.com','#e00019','<rect x="2" y="5" width="20" height="14" rx="4" fill="currentColor"/><path d="M10 8.5 16 12 10 15.5z" fill="white"/>']
+];
+function renderHeaderSocial(settings={}){
+ const media=document.querySelector('.nc-header-media');if(!media)return;
+ let row=media.querySelector('.nc-header-social');
+ if(!row){row=document.createElement('div');row.className='nc-header-social';row.setAttribute('role','group');row.setAttribute('aria-label','Redes sociales de Nuevo Chaco');Object.assign(row.style,{display:'flex',justifyContent:'flex-end',alignItems:'center',flexWrap:'wrap',gap:'7px',marginTop:'7px'});media.append(row);}
+ row.replaceChildren();
+ for(const [key,label,host,color,art] of ncNetworks){
+  let href='';try{const u=new URL(settings[key]);const validHost=u.hostname===host||u.hostname.endsWith('.'+host)||(key==='youtubeUrl'&&u.hostname==='youtu.be');if(u.protocol==='https:'&&validHost&&!u.username&&!u.password)href=u.href;}catch{}
+  const item=document.createElement(href?'a':'span');
+  if(href){item.href=href;item.target='_blank';item.rel='noopener noreferrer';}else{item.setAttribute('role','link');item.setAttribute('aria-disabled','true');}
+  item.setAttribute('aria-label',href?label:label+' (próximamente)');item.title=href?'Seguir en '+label:label+' · próximamente';
+  Object.assign(item.style,{display:'inline-flex',alignItems:'center',justifyContent:'center',width:'36px',height:'36px',flex:'0 0 36px',border:'1px solid #dbe2eb',borderRadius:'7px',background:'#fff',color:color,opacity:href?'1':'0.55',cursor:href?'pointer':'default',textDecoration:'none'});
+  item.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" width="23" height="23" viewBox="0 0 24 24" aria-hidden="true" focusable="false">'+art+'</svg>';row.append(item);
+ }
+}
 if(location.pathname==='/'||location.pathname==='/index.html')document.body.dataset.front=(['seccion','q'].some(k=>new URLSearchParams(location.search).has(k)))?'listing':'cover';
 if(publicPage){
  document.body.classList.add('nc-editorial-v12');
  const header=document.querySelector('.site-header'),brand=header?.querySelector('.brand');
  header?.classList.add('nc-masthead');
  if(brand&&!brand.querySelector('.brand-seal'))brand.innerHTML='<img class="brand-seal" src="/images/nch-original.png" alt="Isotipo original nch"><span class="brand-text"><span class="brand-title">NUEVO <strong>CHACO</strong></span><small>Tenemos que hablar</small></span>';
- mountRadio();mountEditorialBar();
+ mountRadio();mountEditorialBar();renderHeaderSocial();
 }
 async function loadPublicSettings(){try{
  const resp=await fetch('/data/list.json',{cache:'default'});if(!resp.ok)throw Error();
  const d=await resp.json(),s=d.settings||{},cats=d.categories||[];
- updateSocialPanel(s);
+ updateSocialPanel(s);renderHeaderSocial(s);
  document.dispatchEvent(new CustomEvent('nc:headlines',{detail:(d.articles||[]).filter(a=>a.slug&&a.status==='published').slice(0,8).map(a=>({title:a.title,url:'/noticias/'+encodeURIComponent(a.slug)+'/'}))}));
  const nav=document.querySelector('.nav>.wrap');
- const media=document.querySelector('.nc-header-media');if(media){const social=document.createElement('div');social.className='nc-social';for(const [key,label,host] of [['facebookUrl','Facebook','facebook.com'],['instagramUrl','Instagram','instagram.com'],['youtubeUrl','YouTube','youtube.com']]){try{const url=new URL(s[key]);if(url.protocol!=='https:'||!(url.hostname===host||url.hostname.endsWith('.'+host)))continue;const a=document.createElement('a');a.href=url.href;a.textContent=label;a.target='_blank';a.rel='noopener noreferrer';social.append(a);}catch{}}media.prepend(social);}
-
  if(nav&&cats.length){const markup=navMarkup(cats);const t=document.createElement('template');t.innerHTML=markup;const current=nav.cloneNode(true);current.querySelectorAll('.active').forEach(a=>a.classList.remove('active'));current.querySelectorAll('[class=""]').forEach(a=>a.removeAttribute('class'));const next=nav.cloneNode(false);next.append(t.content.cloneNode(true));if(!current.isEqualNode(next))nav.replaceChildren(t.content);}
  // La identidad visual aprobada es fija; no hereda colores de otros diarios.
  document.documentElement.style.setProperty('--navy','#102847');
