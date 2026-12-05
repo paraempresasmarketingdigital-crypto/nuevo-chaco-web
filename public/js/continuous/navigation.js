@@ -18,7 +18,7 @@ export function startNavigation(afterPage){
    const root=document.importNode(next,true), sourceBreaking=doc.querySelector('#breaking');
    const breaking=sourceBreaking?document.importNode(sourceBreaking,true):null;
    // Same off-DOM preparation as Info Gran Chaco; keep radio/header mounted.
-   if(type==='home'){const home=await import('./site.js?v=nc8');await home.init(root,target,breaking,articleId(doc));if(id!==seq)return;}
+   if(type==='home'){const home=await import('./site.js?v=nc11');await home.init(root,target,breaking,articleId(doc));if(id!==seq)return;}
    if(!pop){history.replaceState({...history.state,scroll:scrollY},'',location.href);history.pushState({ncRadio:true,scroll:0},'',actual(target));}
    document.querySelector('#breaking')?.remove();if(breaking)document.querySelector('.site-header').after(breaking);
    document.querySelector('main').replaceWith(root);const foot=doc.querySelector('footer');if(foot&&document.querySelector('footer'))document.querySelector('footer').replaceWith(document.importNode(foot,true));

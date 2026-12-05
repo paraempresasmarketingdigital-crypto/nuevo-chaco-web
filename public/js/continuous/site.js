@@ -1,3 +1,4 @@
+import {columnistsMarkup} from '../columnists.mjs?v=nc11';
 import {frontParts,markupKey} from '../front.mjs?v=nc8';
 import {mediaUrl} from '../media-url.mjs';
 let staticSnapshot=null,staticRequest=null,liveSnapshot=null,liveRequest=null,liveAt=0,staticAt=0;
@@ -34,6 +35,7 @@ function render(data){
  setHtml('#lead-container',parts.lead);setHtml('#news-grid',parts.grid);setHtml('#policiales-grid',parts.police);
  const pg=$('#policiales-grid');if(pg){pg.hidden=!!(section||term);if(pg.previousElementSibling)pg.previousElementSibling.hidden=pg.hidden;}
  if(section){const cta=$('.newsroom-cta');if(cta){cta.href='/admin/#articles?category='+encodeURIComponent(section);cta.textContent='+ Añadir noticia en '+section;}}
+ if(section==='Columnistas'){const profiles=Array.isArray(data.columnists)?data.columnists:[];setHtml('#lead-container','');setHtml('#news-grid',columnistsMarkup(profiles,link,src,q.get('autor')||'',term,q.get('pagina')||1));setText('#news-count',profiles.length+' columnistas');setText('#list-heading','Columnistas');const cta=$('.newsroom-cta');if(cta){cta.href='/admin/#columnists';cta.textContent='+ Crear columnista';}}
  setHtml('#ad-top',parts.top);setHtml('#ad-inline',parts.inline);setHtml('#ad-side',parts.side);
  if(root.isConnected)delete document.body.dataset.ncQueryPending;
 }

@@ -8,7 +8,7 @@ if(!result.ok||!result.data||!Array.isArray(result.data.articles))throw new Erro
 const d=result.data;if(d.articles.length>5000)throw new Error('Demasiadas noticias para esta publicación');
 const file=new URL('../public/data/site.json',import.meta.url);
 let old={};try{old=JSON.parse(fs.readFileSync(file,'utf8'));}catch{}
-const normalized=x=>JSON.stringify({settings:x.settings,categories:x.categories,banners:x.banners,articles:x.articles});
+const normalized=x=>JSON.stringify({settings:x.settings,categories:x.categories,banners:x.banners,columnists:x.columnists||[],articles:x.articles});
 if(normalized(old)!==normalized(d))fs.writeFileSync(file,JSON.stringify(d));
 else console.log('Sin novedades: se mantiene la publicación anterior.');
 console.log(`Sincronizadas: ${d.articles.length} noticias, ${d.categories?.length||0} categorías.`);
