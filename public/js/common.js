@@ -1,7 +1,8 @@
+import {mountHeaderTV,syncHeaderTV} from './header-tv.mjs?v=nc-tv17';
 import {navMarkup} from './front.mjs?v=nc11';
 import {mediaUrl} from './media-url.mjs';
 import {api,escaped,user} from './api.js?v=nc8';
-import {mountRadio} from './continuous/radio.js?v=nc8';
+import {mountRadio} from './continuous/radio.js?v=nc-tv17';
 import {mountEditorialBar,updateSocialPanel} from './editorial-bar.js?v=nc8';
 import {startNavigation} from './continuous/navigation.js?v=nc11';
 const publicPage=!location.pathname.startsWith('/admin');
@@ -31,7 +32,7 @@ if(publicPage){
  const header=document.querySelector('.site-header'),brand=header?.querySelector('.brand');
  header?.classList.add('nc-masthead');
  if(brand&&!brand.querySelector('.brand-seal'))brand.innerHTML='<img class="brand-seal" src="/images/nch-original.png" alt="Isotipo original nch"><span class="brand-text"><span class="brand-title">NUEVO <strong>CHACO</strong></span><small>Tenemos que hablar</small></span>';
- mountRadio();mountEditorialBar();renderHeaderSocial();
+ mountRadio({autoplay:false});mountHeaderTV();mountEditorialBar();renderHeaderSocial();
 }
 async function loadPublicSettings(){try{
  const resp=await fetch('/data/list.json',{cache:'default'});if(!resp.ok)throw Error();
@@ -48,7 +49,7 @@ if(publicPage)document.addEventListener('error',e=>{const img=e.target;if(img?.t
 
 // Edición visual: sólo aparece cuando una cuenta editorial inicia sesión.
 let editorObservers=[];
-function refreshEditor(){
+function refreshEditor(){if(publicPage)syncHeaderTV();
  updateSocialPanel();
  editorObservers.forEach(o=>o.disconnect());editorObservers=[];document.querySelector('.editor-fab')?.remove();document.body.classList.remove('staff-editor');
 const editorialUser=user();

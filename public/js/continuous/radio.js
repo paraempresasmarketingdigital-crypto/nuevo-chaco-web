@@ -8,7 +8,7 @@ export function mountRadio(settings={}){
  const writePref=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
  const intro=document.createElement('audio');intro.preload='auto';intro.loop=true;intro.src='/audio/nuevo-chaco-apertura.mp3';widget.append(intro);
  let opening=false,first=true,wants=false,openingGain=1;
- let autoArmed=readPref('nc_radio_paused')!=='1';
+ let autoArmed=settings.autoplay!==false&&readPref('nc_radio_paused')!=='1';
  const savedVolume=readPref('nc_radio_volume');audio.volume=savedVolume!==null&&Number.isFinite(Number(savedVolume))?Math.max(0,Math.min(1,Number(savedVolume))):.25;vol.value=audio.volume;
  let playlist=null,track=null,lastRandom='',featuredIndex=0,playedSeconds=0,lastTime=0,objectUrl=null,suspended=null,failed=0,loading=false,refreshedAt=0,retryAt=0,gain=1;
  const sorted=()=>playlist.tracks.filter(t=>t.kind==='featured').sort((a,b)=>a.name.localeCompare(b.name,'es',{numeric:true,sensitivity:'base'}));
@@ -47,7 +47,7 @@ export function mountRadio(settings={}){
    }
  });}
  async function tryPlay(){wants=true;await run(async()=>{if(first&&!track){opening=true;openingGain=1;applyVolume();try{await intro.play();}catch(e){opening=false;intro.pause();if(e?.name==='NotAllowedError')throw e;}if(!wants)intro.pause();}if(!playlist||!playlist.enabled||!playlist.tracks.length||Date.now()-refreshedAt>120000)await load();if(!wants)return;if(track&&audio.getAttribute('src')&&!audio.error&&!audio.ended)await audio.play();else if(suspended)await resumeMusic();else await start(pick());});}
- btn.onclick=()=>{disarmAuto();if(wants&&(loading||!audio.paused||!intro.paused)){wants=false;writePref('nc_radio_paused','1');audio.pause();intro.pause();btn.textContent='▶';btn.setAttribute('aria-label','Reproducir radio');return;}wants=true;writePref('nc_radio_paused','0');if(loading){if(opening)void intro.play().catch(()=>{});return;}void tryPlay();};
+ btn.onclick=()=>{disarmAuto();if(wants&&(loading||!audio.paused||!intro.paused)){wants=false;writePref('nc_radio_paused','1');audio.pause();intro.pause();btn.textContent='▶';btn.setAttribute('aria-label','Reproducir radio');return;}document.dispatchEvent(new Event('nc:radio-start'));wants=true;writePref('nc_radio_paused','0');if(loading){if(opening)void intro.play().catch(()=>{});return;}void tryPlay();};
  intro.onplay=()=>{if(!wants){intro.pause();return;}disarmAuto();btn.textContent='Ⅱ';btn.setAttribute('aria-label','Pausar radio');now.textContent='NUEVO CHACO RADIO · Sintonizando…';};
  audio.onplay=()=>{if(wants)disarmAuto();lastTime=audio.currentTime;now.textContent='Estás escuchando NUEVO CHACO RADIO';btn.textContent='Ⅱ';btn.setAttribute('aria-label','Pausar radio');};
  audio.onpause=()=>{if(opening&&!intro.paused)return;now.textContent='Escuchá nuestra programación';btn.textContent='▶';btn.setAttribute('aria-label','Reproducir radio');};
@@ -57,6 +57,7 @@ export function mountRadio(settings={}){
  audio.onerror=()=>{if(!track||loading)return;void run(async()=>{if(suspended){playedSeconds=Math.max(playedSeconds,interval());retryAt=playedSeconds+60;await resumeMusic();return;}failed++;if(failed>=Math.min(3,playlist?.tracks?.length||1)){track=null;throw Error('No se pudo reproducir el MP3 de Drive.');}await start(pick());});};
  // Audible autoplay fallback: tap, swipe release, click or keyboard.
  // Touch listeners are passive; normal scrolling is never blocked.
+ document.addEventListener('nc:tv-start',()=>{disarmAuto();wants=false;audio.pause();intro.pause();opening=false;btn.textContent='▶';btn.setAttribute('aria-label','Reproducir radio');});
  const activationEvents=['touchstart','touchmove','touchend','pointerdown','pointerup','click','keydown'];
  const activationOptions={capture:true,passive:true};
  function disarmAuto(){autoArmed=false;for(const type of activationEvents)document.removeEventListener(type,onActivation,true);}
