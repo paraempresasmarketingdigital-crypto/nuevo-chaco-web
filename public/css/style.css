@@ -446,7 +446,7 @@ body .cn-touch-header .cn-header-audio .nc-now{font-size:12px}
 
 
 /* Approved Nuevo Chaco desktop masthead: two blocks, original mark above the
-   centered name and slogan, compact radio underneath, TV on the right.
+   left-aligned name and slogan, compact radio underneath, TV on the right.
    Mobile and article-reading layouts retain their existing rules. */
 @media(min-width:851px){
  body:not(.cn-reading) .nc-masthead .brandrow.cn-av-header:not(.cn-touch-header){
@@ -455,22 +455,22 @@ body .cn-touch-header .cn-header-audio .nc-now{font-size:12px}
   grid-template-rows:minmax(0,1fr) auto auto;column-gap:24px;row-gap:12px;align-items:center;
  }
  body:not(.cn-reading) .nc-masthead .brandrow.cn-av-header:not(.cn-touch-header)>.brand{
-  display:flex;flex-direction:column!important;flex-wrap:nowrap;align-items:center;justify-content:center;
-  align-self:stretch;justify-self:stretch;width:100%;min-width:0;text-align:center;gap:12px;margin:0;padding:8px 0 0;
+  display:flex;flex-direction:column!important;flex-wrap:nowrap;align-items:flex-start;justify-content:center;
+  align-self:stretch;justify-self:stretch;width:100%;min-width:0;text-align:left;gap:12px;margin:0;padding:8px 12px 0;
  }
  body:not(.cn-reading) .nc-masthead .brandrow.cn-av-header:not(.cn-touch-header)>.brand .brand-seal{
-  order:-1;align-self:center;flex:none;width:clamp(170px,24vw,330px);max-width:90%;height:auto;aspect-ratio:331/152;object-fit:contain;object-position:center;padding:0;border:0;margin:0;
+  order:-1;align-self:flex-start;flex:none;width:clamp(170px,24vw,330px);max-width:90%;height:auto;aspect-ratio:331/152;object-fit:contain;object-position:left center;padding:0;border:0;margin:0;
  }
  body:not(.cn-reading) .nc-masthead .brandrow.cn-av-header:not(.cn-touch-header)>.brand .brand-text{
-  align-items:center;text-align:center;min-width:0;max-width:100%;gap:5px;border:0;padding:0;margin:0;
+  align-items:flex-start;text-align:left;min-width:0;max-width:100%;gap:5px;border:0;padding:0;margin:0;
  }
  body:not(.cn-reading) .nc-masthead .brandrow.cn-av-header:not(.cn-touch-header)>.brand .brand-title,
  body:not(.cn-reading) .nc-masthead .brandrow.cn-av-header:not(.cn-touch-header)>.brand .brand-title strong{
-  font-size:clamp(32px,5.5vw,80px);line-height:1.05;font-weight:900;letter-spacing:-.045em;color:var(--navy-dark);text-align:center;
+  font-size:clamp(32px,5.5vw,80px);line-height:1.05;font-weight:900;letter-spacing:-.045em;color:var(--navy-dark);text-align:left;
  }
  body:not(.cn-reading) .nc-masthead .brandrow.cn-av-header:not(.cn-touch-header)>.brand .brand-title strong{display:inline}
  body:not(.cn-reading) .nc-masthead .brandrow.cn-av-header:not(.cn-touch-header)>.brand small{
-  align-self:center;text-align:center;margin:0!important;font-size:clamp(17px,2.1vw,28px)!important;line-height:1.3;
+  align-self:flex-start;text-align:left;margin:0!important;font-size:clamp(17px,2.1vw,28px)!important;line-height:1.3;
  }
  body:not(.cn-reading) .nc-masthead .brandrow.cn-av-header:not(.cn-touch-header)>.nc-header-media{
   align-self:center;justify-self:end;width:100%;max-width:440px;
