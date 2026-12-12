@@ -14,18 +14,19 @@ export function stepChannel(index,delta,count){return count>0?((index+delta)%cou
 // CineMATE Music is a continuous channel, not a YouTube video ID.
 export function mountCineMateMusic(node,initial,onStatus=()=>{}){
  const origin='https://cinemateca.pages.dev';
- let desired={...initial},reported={...initial},loaded=false,dead=false,paused=false;
+ let desired={...initial},reported={...initial},loaded=false,dead=false,paused=false,blocked=false;
  const send=(action,extra={})=>{if(!dead&&loaded)node.contentWindow?.postMessage({type:'central-command',action,...extra},origin)};
  const sync=()=>send('audio',desired);
  const listener=e=>{if(dead||e.origin!==origin||e.source!==node.contentWindow||e.data?.type!=='central-status')return;
+  if(typeof e.data.audioBlocked==='boolean')blocked=e.data.audioBlocked;
   if(typeof e.data.muted==='boolean')reported.muted=e.data.muted;
   if(Number.isFinite(e.data.volume))reported.volume=e.data.volume;
   onStatus(e.data);
  };
  window.addEventListener('message',listener);
  node.addEventListener('load',()=>{if(dead)return;loaded=true;sync();if(paused)send('pause')},{once:true});
- node.src=origin+'/central.html?embed=1&host=portal&music=1&mute='+(initial.muted?'1':'0')+'&parent='+encodeURIComponent(location.origin)+'&v=20261212';
- return {isMuted:()=>reported.muted,getVolume:()=>reported.volume,setVolume:v=>{desired.volume=v;sync()},mute:()=>{desired.muted=true;sync()},unMute:()=>{desired.muted=false;sync()},playVideo:()=>{paused=false;send('play')},pauseVideo:()=>{paused=true;send('pause')},destroy:()=>{dead=true;window.removeEventListener('message',listener);node.remove()}};
+ node.src=origin+'/central.html?embed=1&host=portal&music=1&mute='+(initial.muted?'1':'0')+'&parent='+encodeURIComponent(location.origin)+'&v=20261212-audio2';
+ return {audioBlocked:()=>blocked,isMuted:()=>reported.muted,getVolume:()=>reported.volume,setVolume:v=>{desired.volume=v;sync()},mute:()=>{desired.muted=true;sync()},unMute:()=>{desired.muted=false;sync()},playVideo:()=>{paused=false;send('play')},pauseVideo:()=>{paused=true;send('pause')},destroy:()=>{dead=true;window.removeEventListener('message',listener);node.remove()}};
 }
 
 let ytPromise;
@@ -186,7 +187,7 @@ export function mountHeaderTV(){
  }
  function clearPlayer(){ready=false;const old=player;player=null;frame=null;try{old?.destroy()}catch{}}
  function setSound(value){muted=value;audioPending=true;updateSound();if(!active)return;if(ready&&player){try{applyAudio();if(!muted)player.playVideo();settleAudio();return}catch{}}play(false,muted,true)}
- sound.onclick=()=>{captureAudio();audioChoice=true;setSound(!muted)};
+ sound.onclick=()=>{captureAudio();audioChoice=true;if(player?.audioBlocked?.()&&!muted){setSound(false);return}setSound(!muted)};
  // Unlock audio on the first ordinary trusted interaction, not just an article.
  // Keep explicit mute/off/radio choices intact and retry blocked audio on a later gesture.
  function unlockAudio(e){
@@ -206,7 +207,7 @@ export function mountHeaderTV(){
   if(ch[3]==='cm-music'){
    clearPlayer();
    const node=document.createElement('iframe');frame=node;node.title=ch[0]+' · Televisión en vivo';node.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';node.allowFullscreen=!mobileDevice();node.referrerPolicy='strict-origin-when-cross-origin';
-   player=mountCineMateMusic(node,{muted,volume},state=>{if(frame!==node||!active)return;if(state.paused||state.ready===false)updatePlayback(false);else if(state.ready===true)updatePlayback(true);if(typeof state.muted==='boolean')captureAudio()});
+   player=mountCineMateMusic(node,{muted,volume},state=>{if(frame!==node||!active)return;if(state.paused||state.ready===false)updatePlayback(false);else if(state.ready===true)updatePlayback(true);if(state.audioBlocked)audioPending=true;if(typeof state.muted==='boolean')captureAudio()});
    ready=true;screen.replaceChildren(node);active=true;updatePower();updateSound();updatePlayback(true);return;
   }
   if(!forceRecreate&&ready&&player&&frame&&typeof player.loadVideoById==='function'){try{applyAudio();player.loadVideoById(ch[3]);applyAudio();settleAudio();frame.title=ch[0]+' · Televisión en vivo';updatePower();updateSound();return}catch{}}
