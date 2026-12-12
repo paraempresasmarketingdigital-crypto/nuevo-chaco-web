@@ -9,7 +9,10 @@ export const channels=[
  ['Argentina 12','Noticias','A12','21UP3XoRIBU','https://www.youtube.com/watch?v=21UP3XoRIBU'],
  ['TV Pública','Aire','TVP','AeKp5wFkjNc','https://www.youtube.com/watch?v=AeKp5wFkjNc'],
  ['El Nueve','Aire','9','yGLVhAklLyM','https://www.youtube.com/watch?v=yGLVhAklLyM'],
- ['Diputados TV','Institucional','DTV','6Rx2CMf6QiU','https://www.youtube.com/watch?v=6Rx2CMf6QiU']
+ ['Diputados TV','Institucional','DTV','6Rx2CMf6QiU','https://www.youtube.com/watch?v=6Rx2CMf6QiU'],
+ ["Danilo y Gloriana Montero","Cristiano","DGM","6ar36EeFidI","https://www.youtube.com/watch?v=6ar36EeFidI"],
+ ["Caso Cerrado","Entretenimiento","CC","CG7UYN5OrQA","https://www.youtube.com/watch?v=CG7UYN5OrQA"],
+ ["CineMATE Music","Música","MUSIC","cm-music","https://cinemateca.pages.dev/tv?canal=cm-music"]
 ];
 
 export const defaultChannel=channels.find(c=>c[0]==='C5N')||channels[0];

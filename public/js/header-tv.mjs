@@ -1,4 +1,4 @@
-import {channels,defaultChannel} from './tv-channels.mjs?v=2';
+import {channels,defaultChannel} from './tv-channels.mjs?v=3';
 let syncMounted=()=>{};
 export function syncHeaderTV(){syncMounted()}
  // Fit only inside unused space; never alter the article or related news columns.
@@ -10,6 +10,24 @@ export function articleTVSlot(article,sidebar,main,viewport){
  return {left:left+Math.floor((right-left-width)/2),top,width};
 }
 export function stepChannel(index,delta,count){return count>0?((index+delta)%count+count)%count:0}
+
+// CineMATE Music is a continuous channel, not a YouTube video ID.
+export function mountCineMateMusic(node,initial,onStatus=()=>{}){
+ const origin='https://cinemateca.pages.dev';
+ let desired={...initial},reported={...initial},loaded=false,dead=false,paused=false;
+ const send=(action,extra={})=>{if(!dead&&loaded)node.contentWindow?.postMessage({type:'central-command',action,...extra},origin)};
+ const sync=()=>send('audio',desired);
+ const listener=e=>{if(dead||e.origin!==origin||e.source!==node.contentWindow||e.data?.type!=='central-status')return;
+  if(typeof e.data.muted==='boolean')reported.muted=e.data.muted;
+  if(Number.isFinite(e.data.volume))reported.volume=e.data.volume;
+  onStatus(e.data);
+ };
+ window.addEventListener('message',listener);
+ node.addEventListener('load',()=>{if(dead)return;loaded=true;sync();if(paused)send('pause')},{once:true});
+ node.src=origin+'/central.html?embed=1&host=portal&music=1&mute='+(initial.muted?'1':'0')+'&parent='+encodeURIComponent(location.origin)+'&v=20261212';
+ return {isMuted:()=>reported.muted,getVolume:()=>reported.volume,setVolume:v=>{desired.volume=v;sync()},mute:()=>{desired.muted=true;sync()},unMute:()=>{desired.muted=false;sync()},playVideo:()=>{paused=false;send('play')},pauseVideo:()=>{paused=true;send('pause')},destroy:()=>{dead=true;window.removeEventListener('message',listener);node.remove()}};
+}
+
 let ytPromise;
 export function youtubeAPI(){
  if(window.YT?.Player)return Promise.resolve(window.YT);
@@ -185,7 +203,13 @@ export function mountHeaderTV(){
   if(desiredMute===undefined&&!automatic){captureAudio();if(!audioChoice&&!(reading&&mobileDevice())){audioChoice=true;muted=false}}
   if(desiredMute!==undefined)muted=desiredMute;
   audioPending=true;
-  if(!forceRecreate&&ready&&player&&frame){try{applyAudio();player.loadVideoById(ch[3]);applyAudio();settleAudio();frame.title=ch[0]+' · Televisión en vivo';updatePower();updateSound();return}catch{}}
+  if(ch[3]==='cm-music'){
+   clearPlayer();
+   const node=document.createElement('iframe');frame=node;node.title=ch[0]+' · Televisión en vivo';node.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';node.allowFullscreen=!mobileDevice();node.referrerPolicy='strict-origin-when-cross-origin';
+   player=mountCineMateMusic(node,{muted,volume},state=>{if(frame!==node||!active)return;if(state.paused||state.ready===false)updatePlayback(false);else if(state.ready===true)updatePlayback(true);if(typeof state.muted==='boolean')captureAudio()});
+   ready=true;screen.replaceChildren(node);active=true;updatePower();updateSound();updatePlayback(true);return;
+  }
+  if(!forceRecreate&&ready&&player&&frame&&typeof player.loadVideoById==='function'){try{applyAudio();player.loadVideoById(ch[3]);applyAudio();settleAudio();frame.title=ch[0]+' · Televisión en vivo';updatePower();updateSound();return}catch{}}
   clearPlayer();
   const node=document.createElement('iframe');frame=node;node.title=ch[0]+' · Televisión en vivo';const touch=mobileDevice();node.src='https://www.youtube-nocookie.com/embed/'+ch[3]+'?autoplay=1&playsinline=1&fs=0&enablejsapi=1&origin='+encodeURIComponent(location.origin)+(touch?'&controls=0&disablekb=1':'')+(muted?'&mute=1':'&mute=0');node.allow=touch?"autoplay; encrypted-media; fullscreen 'none'":"autoplay; encrypted-media; picture-in-picture; fullscreen";node.allowFullscreen=!touch;node.referrerPolicy='strict-origin-when-cross-origin';screen.replaceChildren(node);active=true;updatePower();updateSound();updatePlayback(true);
   void youtubeAPI().then(YT=>{if(!YT||!active||frame!==node)return;try{player=new YT.Player(node,{events:{onReady:e=>{if(frame!==node)return;player=e.target;ready=true;applyAudio();settleAudio()},onStateChange:e=>{if(frame!==node||!ready)return;if(e.data===1){if(audioPending){applyAudio();settleAudio()}else captureAudio();updatePlayback(true)}else if(e.data===2||e.data===0||e.data===-1)updatePlayback(false)},onAutoplayBlocked:()=>{if(frame===node){audioPending=true;updatePlayback(false);soundText.textContent='Tocá reproducir'}}}})}catch{}});
